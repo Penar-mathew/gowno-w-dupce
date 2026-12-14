@@ -147,6 +147,11 @@ function showScreen(id){['menu','lobby','over'].forEach(s=>$(s).classList.toggle
 function myName(){return (me.name||'').trim().slice(0,12)||'Gracz'}
 
 /* ---------- NETWORK ---------- */
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){const p=net.peer;if(p&&!p.destroyed&&p.disconnected){try{p.reconnect()}catch(e){}}
+    if(state==='lobby'||state==='playing')wakeLock()}
+});
+let wl=null;async function wakeLock(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}}
 function bc(m){for(const c of net.conns.values())if(c.open)c.send(m)}
 function pub(p){return{id:p.id,name:p.name,photo:p.photo,color:p.color,bot:p.bot,x:p.x,z:p.z,ry:p.ry}}
 function mkPlayer(i){return{id:i.id,name:i.name,photo:i.photo||null,color:i.color,bot:!!i.bot,x:i.x||0,z:i.z||0,ry:i.ry||0,hp:100,alive:true,kills:0,last:{potato:-99,poop:-99},mesh:null,lhp:-1,flash:0,swing:0}}
@@ -161,6 +166,7 @@ $('create').onclick=()=>{
     const peer=new Peer(ROOM+code,{config:ICE});
     peer.on('open',()=>{clearTimeout(cto);net.peer=peer;net.host=true;net.code=code;me.id='host';P.clear();P.set('host',mkPlayer({id:'host',name:me.name,photo:me.photo,color:me.color}));toLobby()});
     peer.on('connection',hostConn);
+    peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
     peer.on('error',err=>{if(err.type==='unavailable-id'&&n<5){peer.destroy();tryCreate(n+1)}else setMsg('Błąd sieci: '+err.type)});
   };tryCreate(0)};
 
@@ -223,7 +229,7 @@ function updList(){
   for(const p of P.values()){const r=document.createElement('div');r.className='pl';r.appendChild(avatarEl(p,'pa'));const s=document.createElement('span');s.textContent=(p.id==='host'?'👑 ':'')+p.name+(p.id===me.id?' (Ty)':'');r.appendChild(s);l.appendChild(r)}
 }
 function toLobby(){
-  state='lobby';showScreen('lobby');
+  state='lobby';showScreen('lobby');wakeLock();
   if(document.pointerLockElement)document.exitPointerLock();
   $('roomcode').textContent=net.code;
   $('start').style.display=net.host?'':'none';$('botrow').style.display=net.host?'':'none';$('wait').style.display=net.host?'none':'';
